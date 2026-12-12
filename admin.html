@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Navigator — Add Property (Owner)</title>
+<style>body{font-family:system-ui,sans-serif;background:#f4f1e9;color:#18251f;margin:0;padding:24px}main{max-width:760px;margin:auto}h1{font-family:Georgia,serif;font-weight:500}label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:18px 0 6px}input,textarea,select{width:100%;padding:13px;border:1px solid #18251f44;background:#fff;font-size:16px;box-sizing:border-box}button{background:#18251f;color:#fffaf0;border:0;padding:15px 26px;border-radius:100px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;margin-top:22px}button:disabled{opacity:.5}#preview{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}#preview img,#preview video{width:160px;height:110px;object-fit:cover;border-radius:8px}.note{background:#e9e4d8;padding:16px;border-radius:10px;font-size:14px;line-height:1.6}#status{white-space:pre-wrap;margin-top:18px;font-size:14px}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:640px){.row{grid-template-columns:1fr}}</style></head>
+<body><main><h1>Add a property</h1><p>Owner page — The Navigator. Fill details, choose photos/video, press Publish. The listing will appear on the website for everyone within a minute.</p>
+<div class="note"><b>One-time setup:</b> paste your GitHub token below. It is saved only in this browser, never on the website. Create it at github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → repository <b>Real-Estate</b> → Contents: Read and write.</div>
+<label>GitHub token</label><input id="token" type="password" placeholder="github_pat_...">
+<label>Property title *</label><input id="title" placeholder="e.g. 2 BHK Sea-Facing Flat">
+<div class="row"><div><label>Location *</label><input id="location" placeholder="e.g. Santacruz West, Mumbai"></div>
+<div><label>Price *</label><input id="price" placeholder="e.g. ₹2.5 Cr or ₹85,000/month"></div></div>
+<div class="row"><div><label>Type</label><select id="type"><option>For Sale</option><option>For Rent</option></select></div>
+<div><label>BHK</label><input id="bhk" placeholder="e.g. 2 BHK"></div></div>
+<div class="row"><div><label>Area</label><input id="area" placeholder="e.g. 750 sq ft carpet"></div>
+<div><label>Status</label><input id="statusf" placeholder="e.g. Ready to move"></div></div>
+<label>Details</label><textarea id="details" rows="4" placeholder="Floor, facing, furnishing, maintenance, parking, possession..."></textarea>
+<label>Photos / video *</label><input id="media" type="file" accept="image/*,video/*" multiple>
+<div id="preview"></div>
+<button id="publish">Publish listing</button>
+<div id="status"></div>
+<script>
+const OWNER='abdullaraza96-tech',REPO='Real-Estate',BRANCH='main';
+const $=id=>document.getElementById(id);
+$('token').value=localStorage.getItem('nav_token')||'';
+$('media').addEventListener('change',()=>{const p=$('preview');p.innerHTML='';[...$('media').files].forEach(f=>{const u=URL.createObjectURL(f);const el=document.createElement(f.type.startsWith('video')?'video':'img');el.src=u;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;}p.appendChild(el);});});
+function b64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);}
+async function api(path,opts={}){const r=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/'+path,{...opts,headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json','Content-Type':'application/json'}});if(!r.ok)throw new Error(path+' → '+r.status+' '+(await r.text()).slice(0,200));return r.json();}
+async function putFile(path,contentB64,msg){let sha;try{sha=(await api('contents/'+path+'?ref='+BRANCH)).sha;}catch(e){}
+ return api('contents/'+path,{method:'PUT',body:JSON.stringify({message:msg,content:contentB64,branch:BRANCH,...(sha?{sha}:{})})});}
+$('publish').addEventListener('click',async()=>{const st=$('status');const btn=$('publish');
+ try{btn.disabled=true;localStorage.setItem('nav_token',$('token').value.trim());
+ const title=$('title').value.trim(),loc=$('location').value.trim(),price=$('price').value.trim(),files=[...$('media').files];
+ if(!$('token').value.trim())throw new Error('Pehle GitHub token daalo.');
+ if(!title||!loc||!price)throw new Error('Title, location aur price zaroori hai.');
+ if(!files.length)throw new Error('Kam se kam ek photo ya video chuno.');
+ for(const f of files)if(f.size>45*1024*1024)throw new Error(f.name+' bahut badi hai (45 MB se zyada). Video compress karke daalo.');
+ const slug=title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Date.now().toString(36);
+ const media=[];
+ for(let i=0;i<files.length;i++){const f=files[i];st.textContent='Uploading '+(i+1)+'/'+files.length+': '+f.name+' ...';
+  const ext=(f.name.split('.').pop()||'jpg').toLowerCase();const path='listings-media/'+slug+'/'+(i+1)+'.'+ext;
+  await putFile(path,b64(await f.arrayBuffer()),'Add media for '+title);media.push({src:path,type:f.type.startsWith('video')?'video':'image'});}
+ st.textContent='Listing save ho rahi hai...';
+ let listings=[],sha;try{const cur=await api('contents/listings.json?ref='+BRANCH);sha=cur.sha;listings=JSON.parse(decodeURIComponent(escape(atob(cur.content.replace(/\n/g,'')))));}catch(e){}
+ listings.unshift({id:slug,title,location:loc,price,type:$('type').value,bhk:$('bhk').value.trim(),area:$('area').value.trim(),status:$('statusf').value.trim(),details:$('details').value.trim(),media,added:new Date().toISOString()});
+ const body={message:'Add listing: '+title,content:b64(new TextEncoder().encode(JSON.stringify(listings,null,2))),branch:BRANCH,...(sha?{sha}:{})};
+ await api('contents/listings.json',{method:'PUT',body:JSON.stringify(body)});
+ st.textContent='✅ Published! 1 minute me website par dikhega:\nhttps://abdullaraza96-tech.github.io/Real-Estate/#latest';
+ }catch(e){st.textContent='❌ '+e.message;}finally{btn.disabled=false;}});
+</script></main></body></html>
