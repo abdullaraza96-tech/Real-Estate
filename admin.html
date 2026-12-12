@@ -23,8 +23,7 @@ button:hover{background:#24382e}button:disabled{opacity:.5}
 @media(max-width:640px){.row{grid-template-columns:1fr}main{padding:26px 20px}}
 </style></head>
 <body><div class="hero"><div><small>The Navigator · Owner</small><h1>Add your <em>property.</em></h1><p style="margin:0;opacity:.92">Photos, video, price and details — publish in one minute.</p></div></div><main>
-<div class="note"><b>One-time setup:</b> paste your GitHub token below. It is saved only in this browser, never on the website. Create it at github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → repository <b>Real-Estate</b> → Contents: Read and write.</div>
-<label>GitHub token</label><input id="token" type="password" placeholder="github_pat_...">
+<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#4a5a50">Owner setup</summary><label>GitHub token</label><input id="token" type="password" placeholder="github_pat_..."></details>
 <label>Property title *</label><input id="title" placeholder="e.g. 2 BHK Sea-Facing Flat">
 <div class="row"><div><label>Location *</label><input id="location" placeholder="e.g. Santacruz West, Mumbai"></div>
 <div><label>Price *</label><input id="price" placeholder="e.g. ₹2.5 Cr or ₹85,000/month"></div></div>
